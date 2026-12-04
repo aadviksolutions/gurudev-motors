@@ -115,6 +115,19 @@ export default function VehicleCatalog({
           : initialCategory === 'ELECTRIC'
             ? 'Your next ride, electric.'
             : 'Two-wheeler collection.';
+  const availableBrands = useMemo(() => {
+    const seen = new Set(VEHICLE_BRANDS.map((b) => b.toLowerCase()));
+    const extra: string[] = [];
+    for (const v of vehicles) {
+      const b = (v.brand || '').trim();
+      if (b && b.toLowerCase() !== 'other' && !seen.has(b.toLowerCase())) {
+        seen.add(b.toLowerCase());
+        extra.push(b);
+      }
+    }
+    return [...VEHICLE_BRANDS, ...extra];
+  }, [vehicles]);
+
   const filterCount = Number(brand !== 'ALL') + Number(budget !== 'ALL');
   const Filters = (
     <div className="catalog-filters">
@@ -122,7 +135,7 @@ export default function VehicleCatalog({
         Brand
         <select value={brand} onChange={(e) => update('brand', e.target.value)}>
           <option value="ALL">All brands</option>
-          {VEHICLE_BRANDS.map((item) => (
+          {availableBrands.map((item) => (
             <option key={item}>{item}</option>
           ))}
         </select>

@@ -54,6 +54,7 @@ export default function AdminVehiclesPage() {
 
   // Form state
   const [brand, setBrand] = useState('Hero');
+  const [customBrand, setCustomBrand] = useState('');
   const [model, setModel] = useState('');
   const [variant, setVariant] = useState('');
   const [category, setCategory] = useState('NEW');
@@ -148,6 +149,7 @@ export default function AdminVehiclesPage() {
   const openAddModal = () => {
     setEditingVehicle(null);
     setBrand('Hero');
+    setCustomBrand('');
     setModel('');
     setVariant('');
     setCategory('NEW');
@@ -184,7 +186,16 @@ export default function AdminVehiclesPage() {
 
   const openEditModal = (v: any) => {
     setEditingVehicle(v);
-    setBrand(v.brand);
+    const matchedPreset = VEHICLE_BRANDS.find(
+      (b) => b.toLowerCase() === (v.brand || '').trim().toLowerCase()
+    );
+    if (matchedPreset) {
+      setBrand(matchedPreset);
+      setCustomBrand('');
+    } else {
+      setBrand('OTHER');
+      setCustomBrand((v.brand || '').trim().toLowerCase() === 'other' ? '' : (v.brand || ''));
+    }
     setModel(v.model);
     setVariant(v.variant || '');
     setCategory(v.category);
@@ -230,13 +241,21 @@ export default function AdminVehiclesPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!brand || !model || !price) return;
+    const resolvedBrand = brand === 'OTHER' ? customBrand.trim() : brand.trim();
+    if (!resolvedBrand || (brand === 'OTHER' && resolvedBrand.toLowerCase() === 'other')) {
+      setFormError('Please enter the actual Brand name (e.g. Yamaha, Royal Enfield).');
+      return;
+    }
+    if (!model.trim() || !price) {
+      setFormError('Brand, Model Name, and Price are required.');
+      return;
+    }
 
     setSubmitting(true);
     setFormError('');
     const coverPhoto = images.length > 0 ? images[0] : (imageUrl?.trim() || null);
     const payload = {
-      brand,
+      brand: resolvedBrand,
       model,
       variant,
       category,
@@ -805,14 +824,31 @@ export default function AdminVehiclesPage() {
                     <label className="block text-xs font-bold text-gm-navy mb-1">Brand *</label>
                     <select
                       value={brand}
-                      onChange={(e) => setBrand(e.target.value)}
+                      onChange={(e) => {
+                        setBrand(e.target.value);
+                        if (e.target.value !== 'OTHER') {
+                          setCustomBrand('');
+                        }
+                      }}
                       className="w-full px-3 py-2 rounded-xl border border-gm-line text-xs font-bold bg-white"
                       required
                     >
                       {VEHICLE_BRANDS.map((b) => (
                         <option key={b} value={b}>{b}</option>
                       ))}
+                      <option value="OTHER">Other (Enter Brand Name)</option>
                     </select>
+                    {brand === 'OTHER' && (
+                      <input
+                        type="text"
+                        value={customBrand}
+                        onChange={(e) => setCustomBrand(e.target.value)}
+                        placeholder="Enter brand name (e.g. Yamaha, Royal Enfield)"
+                        className="w-full mt-2 px-3 py-2 rounded-xl border border-gm-red/50 bg-red-50/20 text-xs font-bold focus:outline-none focus:border-gm-navy"
+                        required
+                        autoFocus
+                      />
+                    )}
                   </div>
 
                   <div>
