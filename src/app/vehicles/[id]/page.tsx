@@ -140,8 +140,8 @@ export default function VehicleDetailPage() {
           <span>{name}</span>
         </nav>
         <div className="detail-grid">
-          <div className="detail-visual flex flex-col gap-3">
-            <div className="relative w-full">
+          <div className="flex flex-col gap-3 min-w-0">
+            <div className="detail-visual">
               <VehicleVisual vehicle={vehicle} imageUrl={selectedImageUrl || vehicle.imageUrl || undefined} priority />
               <span className="vehicle-badge">{category}</span>
             </div>
