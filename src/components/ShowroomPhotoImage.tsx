@@ -22,6 +22,13 @@ export default function ShowroomPhotoImage({
       <span>Photo unavailable</span>
     </span>
   ) : (
-    <Image src={src} alt={alt} fill sizes={sizes} onError={() => setFailed(true)} />
+    <Image
+      src={src}
+      alt={alt}
+      fill
+      sizes={sizes}
+      unoptimized={src.startsWith('data:') || src.startsWith('/uploads/') || src.startsWith('http')}
+      onError={() => setFailed(true)}
+    />
   );
 }

@@ -1,7 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { writeFile, mkdir } from 'fs/promises';
-import { existsSync } from 'fs';
-import path from 'path';
 import { getSessionUser } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -26,17 +23,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No valid image file uploaded' }, { status: 400 });
     }
 
-    const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
-    let dirExists = existsSync(uploadsDir);
-    if (!dirExists) {
-      try {
-        await mkdir(uploadsDir, { recursive: true });
-        dirExists = true;
-      } catch (mkdirErr) {
-        console.warn('Could not create uploads directory, using data URL fallback:', mkdirErr);
-      }
-    }
-
     const results: Array<{ url: string; fileName: string; originalName: string }> = [];
 
     for (let i = 0; i < uploadedFiles.length; i++) {
@@ -45,25 +31,20 @@ export async function POST(req: NextRequest) {
       const buffer = Buffer.from(bytes);
       const cleanFileName = (file.name || 'image.jpg').replace(/[^a-zA-Z0-9.-]/g, '_');
       const uniqueFileName = `${Date.now()}_${i}_${cleanFileName}`;
+      const mimeType = file.type && file.type.startsWith('image/')
+        ? file.type
+        : cleanFileName.toLowerCase().endsWith('.png')
+          ? 'image/png'
+          : cleanFileName.toLowerCase().endsWith('.webp')
+            ? 'image/webp'
+            : cleanFileName.toLowerCase().endsWith('.svg')
+              ? 'image/svg+xml'
+              : 'image/jpeg';
 
-      let fileUrl = '';
-
-      if (dirExists) {
-        try {
-          const filePath = path.join(uploadsDir, uniqueFileName);
-          await writeFile(filePath, buffer);
-          fileUrl = `/uploads/${uniqueFileName}`;
-        } catch (fsErr) {
-          console.warn('Filesystem write failed, falling back to data URL:', fsErr);
-          const mimeType = file.type || 'image/jpeg';
-          const base64 = buffer.toString('base64');
-          fileUrl = `data:${mimeType};base64,${base64}`;
-        }
-      } else {
-        const mimeType = file.type || 'image/jpeg';
-        const base64 = buffer.toString('base64');
-        fileUrl = `data:${mimeType};base64,${base64}`;
-      }
+      // Store images as portable data URLs so uploads work identically across localhost,
+      // production builds, and serverless deployments (Vercel) without missing local files.
+      const base64 = buffer.toString('base64');
+      const fileUrl = `data:${mimeType};base64,${base64}`;
 
       results.push({
         url: fileUrl,

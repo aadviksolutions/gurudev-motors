@@ -57,22 +57,34 @@ export default function AdminVehiclesPage() {
   const [model, setModel] = useState('');
   const [variant, setVariant] = useState('');
   const [category, setCategory] = useState('NEW');
+  const [vehicleType, setVehicleType] = useState('Motorcycle');
   const [year, setYear] = useState('2026');
+  const [regYear, setRegYear] = useState('2026');
   const [fuel, setFuel] = useState('Petrol');
   const [transmission, setTransmission] = useState('Manual');
   const [km, setKm] = useState('0');
   const [colour, setColour] = useState('Standard');
   const [price, setPrice] = useState('');
+  const [onRoadPrice, setOnRoadPrice] = useState('');
   const [offerPrice, setOfferPrice] = useState('');
   const [emi, setEmi] = useState('');
+  const [engineCC, setEngineCC] = useState('');
+  const [mileage, setMileage] = useState('');
+  const [ownerCount, setOwnerCount] = useState('1');
+  const [condition, setCondition] = useState('EXCELLENT');
+  const [rcStatus, setRcStatus] = useState('ORIGINAL_RC_AVAILABLE');
+  const [documentsStatus, setDocumentsStatus] = useState('VERIFIED');
+  const [inspectionStatus, setInspectionStatus] = useState('40_POINT_PASSED');
+  const [warrantyDetails, setWarrantyDetails] = useState('6 Months Engine Warranty');
   const [description, setDescription] = useState('');
   const [features, setFeatures] = useState('');
   const [stockStatus, setStockStatus] = useState('IN_STOCK');
   const [featured, setFeatured] = useState(false);
   const [published, setPublished] = useState(true);
-  const [imageUrl, setImageUrl] = useState('/images/hero.jpeg');
+  const [imageUrl, setImageUrl] = useState('');
   const [images, setImages] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
   const [processingReqId, setProcessingReqId] = useState<string | null>(null);
 
   // Fetch Current User
@@ -139,21 +151,33 @@ export default function AdminVehiclesPage() {
     setModel('');
     setVariant('');
     setCategory('NEW');
+    setVehicleType('Motorcycle');
     setYear('2026');
+    setRegYear('2026');
     setFuel('Petrol');
     setTransmission('Manual');
     setKm('0');
     setColour('Black');
     setPrice('');
+    setOnRoadPrice('');
     setOfferPrice('');
     setEmi('');
+    setEngineCC('');
+    setMileage('');
+    setOwnerCount('1');
+    setCondition('EXCELLENT');
+    setRcStatus('ORIGINAL_RC_AVAILABLE');
+    setDocumentsStatus('VERIFIED');
+    setInspectionStatus('40_POINT_PASSED');
+    setWarrantyDetails('6 Months Engine Warranty');
     setDescription('');
     setFeatures('');
     setStockStatus('IN_STOCK');
     setFeatured(false);
     setPublished(true);
-    setImageUrl('/images/bikes-1.jpeg');
-    setImages(['/images/bikes-1.jpeg']);
+    setImageUrl('');
+    setImages([]);
+    setFormError('');
     setActionSuccessMsg('');
     setModalOpen(true);
   };
@@ -164,31 +188,42 @@ export default function AdminVehiclesPage() {
     setModel(v.model);
     setVariant(v.variant || '');
     setCategory(v.category);
-    setYear(String(v.year));
-    setFuel(v.fuel);
-    setTransmission(v.transmission);
-    setKm(String(v.km));
-    setColour(v.colour);
-    setPrice(String(v.price));
+    setVehicleType(v.vehicleType || 'Motorcycle');
+    setYear(String(v.year || 2026));
+    setRegYear(String(v.regYear || v.year || 2026));
+    setFuel(v.fuel || 'Petrol');
+    setTransmission(v.transmission || 'Manual');
+    setKm(String(v.km ?? 0));
+    setColour(v.colour || 'Standard');
+    setPrice(String(v.price ?? ''));
+    setOnRoadPrice(v.onRoadPrice ? String(v.onRoadPrice) : '');
     setOfferPrice(v.offerPrice ? String(v.offerPrice) : '');
     setEmi(v.emi ? String(v.emi) : '');
+    setEngineCC(v.engineCC ? String(v.engineCC) : '');
+    setMileage(v.mileage || '');
+    setOwnerCount(String(v.ownerCount || 1));
+    setCondition(v.condition || 'EXCELLENT');
+    setRcStatus(v.rcStatus || 'ORIGINAL_RC_AVAILABLE');
+    setDocumentsStatus(v.documentsStatus || 'VERIFIED');
+    setInspectionStatus(v.inspectionStatus || '40_POINT_PASSED');
+    setWarrantyDetails(v.warrantyDetails || '6 Months Engine Warranty');
     setDescription(v.description || '');
     setFeatures(v.features || '');
-    setStockStatus(v.stockStatus);
+    setStockStatus(v.stockStatus || 'IN_STOCK');
     setFeatured(Boolean(v.featured));
     setPublished(Boolean(v.published));
 
-    // Load full multi-image gallery for new and used vehicles
+    // Load full multi-image gallery for new and used vehicles (do not inject default stock photo)
     let initialImages: string[] = [];
     if (Array.isArray(v.images) && v.images.length > 0) {
       initialImages = v.images.map((img: any) => (typeof img === 'string' ? img : img.url)).filter(Boolean);
     } else if (v.imageUrl) {
       initialImages = [v.imageUrl];
     }
-    if (initialImages.length === 0) initialImages = ['/images/bikes-1.jpeg'];
 
     setImages(initialImages);
-    setImageUrl(initialImages[0]);
+    setImageUrl(initialImages[0] || '');
+    setFormError('');
     setActionSuccessMsg('');
     setModalOpen(true);
   };
@@ -198,29 +233,39 @@ export default function AdminVehiclesPage() {
     if (!brand || !model || !price) return;
 
     setSubmitting(true);
-    const coverPhoto = images.length > 0 ? images[0] : (imageUrl || '/images/bikes-1.jpeg');
+    setFormError('');
+    const coverPhoto = images.length > 0 ? images[0] : (imageUrl?.trim() || null);
     const payload = {
       brand,
       model,
       variant,
       category,
-      year: Number(year),
+      vehicleType,
+      year: Number(year) || new Date().getFullYear(),
+      regYear: regYear ? Number(regYear) : (Number(year) || new Date().getFullYear()),
       fuel,
       transmission,
-      km: Number(km),
+      km: Number(km) || 0,
       colour,
       price: Number(price),
-      offerPrice: offerPrice ? Number(offerPrice) : null,
-      emi: emi ? Number(emi) : null,
+      onRoadPrice: onRoadPrice !== '' ? Number(onRoadPrice) : null,
+      offerPrice: offerPrice !== '' ? Number(offerPrice) : null,
+      emi: emi !== '' ? Number(emi) : null,
+      engineCC: engineCC !== '' ? Number(engineCC) : null,
+      mileage,
+      ownerCount: Number(ownerCount) || 1,
+      condition,
+      rcStatus,
+      documentsStatus,
+      inspectionStatus,
+      warrantyDetails,
       description,
       features,
       stockStatus,
       featured,
       published,
       imageUrl: coverPhoto,
-      images: images.length > 0
-        ? images.map((url, idx) => ({ url, isPrimary: idx === 0, order: idx }))
-        : [{ url: coverPhoto, isPrimary: true, order: 0 }],
+      images: images.map((url, idx) => ({ url, isPrimary: idx === 0, order: idx })),
     };
 
     try {
@@ -239,6 +284,11 @@ export default function AdminVehiclesPage() {
         });
       }
       const data = await res.json();
+      if (!res.ok || !data.success) {
+        setFormError(data.error || data.message || 'Unable to save vehicle. Please check details and try again.');
+        return;
+      }
+
       setModalOpen(false);
 
       if (data.pendingApproval) {
@@ -248,8 +298,9 @@ export default function AdminVehiclesPage() {
         fetchVehicles();
         fetchRequests();
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      setFormError(err?.message || 'Network error while saving vehicle.');
     } finally {
       setSubmitting(false);
     }
@@ -457,14 +508,18 @@ export default function AdminVehiclesPage() {
                         <tr key={v.id} className="hover:bg-gm-soft/40 transition-colors">
                           <td className="p-3.5">
                             <div className="flex items-center gap-3">
-                              <div className="w-12 h-10 rounded-lg overflow-hidden bg-gm-soft relative shrink-0 border border-gm-line group">
-                                <Image
-                                  src={v.imageUrl || '/images/hero.jpeg'}
-                                  alt={v.model}
-                                  fill
-                                  className="object-cover"
-                                  unoptimized
-                                />
+                              <div className="w-12 h-10 rounded-lg overflow-hidden bg-gm-soft relative shrink-0 border border-gm-line group flex items-center justify-center">
+                                {(v.imageUrl || v.images?.[0]?.url) ? (
+                                  <Image
+                                    src={v.imageUrl || v.images[0].url}
+                                    alt={v.model}
+                                    fill
+                                    className="object-cover"
+                                    unoptimized
+                                  />
+                                ) : (
+                                  <Camera className="w-4 h-4 text-gm-muted" />
+                                )}
                                 {Array.isArray(v.images) && v.images.length > 1 && (
                                   <span className="absolute bottom-0 right-0 bg-black/75 text-white text-[9px] font-mono px-1.5 py-0.5 rounded-tl flex items-center gap-1">
                                     <Camera className="w-2.5 h-2.5 text-white" />
@@ -738,6 +793,13 @@ export default function AdminVehiclesPage() {
               )}
 
               <form onSubmit={handleSubmit} className="space-y-4">
+                {formError && (
+                  <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
+                    <span>{formError}</span>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-gm-navy mb-1">Brand *</label>
@@ -786,18 +848,47 @@ export default function AdminVehiclesPage() {
                       className="w-full px-3 py-2 rounded-xl border border-gm-line text-xs font-bold bg-white"
                     >
                       <option value="NEW">New Two-Wheelers</option>
-                      <option value="PRE_OWNED">Certified Pre-Owned</option>
+                      <option value="PRE_OWNED">Certified Pre-Owned (Used)</option>
                       <option value="ELECTRIC">Electric (EV)</option>
                     </select>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gm-navy mb-1">Ex-Showroom Price (₹) *</label>
+                    <label className="block text-xs font-bold text-gm-navy mb-1">Vehicle Type</label>
+                    <select
+                      value={vehicleType}
+                      onChange={(e) => setVehicleType(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-gm-line text-xs font-bold bg-white"
+                    >
+                      <option value="Motorcycle">Motorcycle</option>
+                      <option value="Scooter">Scooter</option>
+                      <option value="Electric Scooter">Electric Scooter</option>
+                      <option value="Electric Loader">Electric Loader</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-gm-navy mb-1">Colour</label>
+                    <input
+                      type="text"
+                      value={colour}
+                      onChange={(e) => setColour(e.target.value)}
+                      placeholder="e.g. Matte Black, Red"
+                      className="w-full px-3 py-2 rounded-xl border border-gm-line text-xs font-medium"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-gm-navy mb-1">
+                      {category === 'PRE_OWNED' ? 'Selling / Asking Price (₹) *' : 'Ex-Showroom Price (₹) *'}
+                    </label>
                     <input
                       type="number"
                       value={price}
                       onChange={(e) => setPrice(e.target.value)}
-                      placeholder="85000"
+                      placeholder={category === 'PRE_OWNED' ? '43700' : '85000'}
                       className="w-full px-3 py-2 rounded-xl border border-gm-line text-xs font-bold"
                       required
                     />
@@ -809,15 +900,26 @@ export default function AdminVehiclesPage() {
                       type="number"
                       value={offerPrice}
                       onChange={(e) => setOfferPrice(e.target.value)}
-                      placeholder="81999"
+                      placeholder="Optional"
                       className="w-full px-3 py-2 rounded-xl border border-gm-line text-xs font-bold text-gm-red"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-gm-navy mb-1">Listed On-Road Price (₹)</label>
+                    <input
+                      type="number"
+                      value={onRoadPrice}
+                      onChange={(e) => setOnRoadPrice(e.target.value)}
+                      placeholder={category === 'PRE_OWNED' ? 'Leave blank if N/A' : 'Auto / Optional'}
+                      className="w-full px-3 py-2 rounded-xl border border-gm-line text-xs font-bold"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-gm-navy mb-1">Fuel Type</label>
+                    <label className="block text-xs font-bold text-gm-navy mb-1">Fuel</label>
                     <select
                       value={fuel}
                       onChange={(e) => setFuel(e.target.value)}
@@ -858,17 +960,183 @@ export default function AdminVehiclesPage() {
                   </div>
                 </div>
 
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-gm-navy mb-1">Model Year *</label>
+                    <input
+                      type="number"
+                      min="1990"
+                      max="2035"
+                      value={year}
+                      onChange={(e) => setYear(e.target.value)}
+                      placeholder="2026"
+                      className="w-full px-3 py-2 rounded-xl border border-gm-line text-xs font-bold"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-gm-navy mb-1">KM Driven</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={km}
+                      onChange={(e) => setKm(e.target.value)}
+                      placeholder="0"
+                      className="w-full px-3 py-2 rounded-xl border border-gm-line text-xs font-bold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-gm-navy mb-1">Engine CC</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={engineCC}
+                      onChange={(e) => setEngineCC(e.target.value)}
+                      placeholder="e.g. 125"
+                      className="w-full px-3 py-2 rounded-xl border border-gm-line text-xs font-medium"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-gm-navy mb-1">Mileage</label>
+                    <input
+                      type="text"
+                      value={mileage}
+                      onChange={(e) => setMileage(e.target.value)}
+                      placeholder="e.g. 60 kmpl"
+                      className="w-full px-3 py-2 rounded-xl border border-gm-line text-xs font-medium"
+                    />
+                  </div>
+                </div>
+
+                {/* Used / Pre-Owned Vehicle Specifications & Details */}
+                {category === 'PRE_OWNED' && (
+                  <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-3">
+                    <div className="flex items-center justify-between border-b border-amber-200 pb-2">
+                      <h4 className="text-xs font-black text-gm-navy uppercase tracking-wider flex items-center gap-1.5">
+                        <ShieldCheck className="w-4 h-4 text-gm-red" />
+                        <span>Used Vehicle Specifications &amp; Details</span>
+                      </h4>
+                      <span className="text-[10px] font-bold text-amber-800">Shown on Website Details Page</span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-xs font-bold text-gm-navy mb-1">Registration Year</label>
+                        <input
+                          type="number"
+                          min="1990"
+                          max="2035"
+                          value={regYear}
+                          onChange={(e) => setRegYear(e.target.value)}
+                          placeholder="2026"
+                          className="w-full px-3 py-2 rounded-xl border border-gm-line text-xs font-bold bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-gm-navy mb-1">Owners</label>
+                        <select
+                          value={ownerCount}
+                          onChange={(e) => setOwnerCount(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-gm-line text-xs font-bold bg-white"
+                        >
+                          <option value="1">1 (First Owner)</option>
+                          <option value="2">2 (Second Owner)</option>
+                          <option value="3">3 (Third Owner)</option>
+                          <option value="4">4+ Owners</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-gm-navy mb-1">Condition</label>
+                        <select
+                          value={condition}
+                          onChange={(e) => setCondition(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-gm-line text-xs font-bold bg-white"
+                        >
+                          <option value="EXCELLENT">EXCELLENT</option>
+                          <option value="GOOD">GOOD</option>
+                          <option value="FAIR">FAIR</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-bold text-gm-navy mb-1">Registration Certificate (RC)</label>
+                        <select
+                          value={rcStatus}
+                          onChange={(e) => setRcStatus(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-gm-line text-xs font-bold bg-white"
+                        >
+                          <option value="ORIGINAL_RC_AVAILABLE">ORIGINAL RC AVAILABLE</option>
+                          <option value="DUPLICATE_RC">DUPLICATE RC</option>
+                          <option value="RC_UNDER_PROCESS">RC UNDER PROCESS</option>
+                          <option value="NOC_AVAILABLE">NOC AVAILABLE</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-gm-navy mb-1">Documents</label>
+                        <select
+                          value={documentsStatus}
+                          onChange={(e) => setDocumentsStatus(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-gm-line text-xs font-bold bg-white"
+                        >
+                          <option value="VERIFIED">VERIFIED</option>
+                          <option value="ALL_DOCS_CLEAR">ALL DOCS CLEAR</option>
+                          <option value="PENDING_VERIFICATION">PENDING VERIFICATION</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-bold text-gm-navy mb-1">Inspection</label>
+                        <select
+                          value={inspectionStatus}
+                          onChange={(e) => setInspectionStatus(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-gm-line text-xs font-bold bg-white"
+                        >
+                          <option value="40_POINT_PASSED">40 POINT PASSED</option>
+                          <option value="SHOWROOM_CERTIFIED">SHOWROOM CERTIFIED</option>
+                          <option value="INSPECTION_PENDING">INSPECTION PENDING</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-gm-navy mb-1">Warranty</label>
+                        <input
+                          type="text"
+                          list="warranty-presets"
+                          value={warrantyDetails}
+                          onChange={(e) => setWarrantyDetails(e.target.value)}
+                          placeholder="e.g. 6 Months Engine Warranty"
+                          className="w-full px-3 py-2 rounded-xl border border-gm-line text-xs font-bold bg-white"
+                        />
+                        <datalist id="warranty-presets">
+                          <option value="6 Months Engine Warranty" />
+                          <option value="3 Months Dealer Warranty" />
+                          <option value="1 Year Engine Warranty" />
+                          <option value="No Warranty" />
+                        </datalist>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <div>
                   <VehicleMultiImageUpload
                     images={images}
                     onChange={(newImages) => {
                       setImages(newImages);
-                      if (newImages.length > 0) {
-                        setImageUrl(newImages[0]);
-                      }
+                      setImageUrl(newImages.length > 0 ? newImages[0] : '');
                     }}
                     label="Vehicle Image Gallery (Multiple Images)"
-                    helperText="Upload multiple photos from your mobile phone gallery or computer (exterior, interior, odometer, angles). First photo is the Primary Cover."
+                    helperText="Upload multiple photos from your mobile phone gallery, camera, or computer. First photo is the Primary Cover."
                   />
                 </div>
 
@@ -892,6 +1160,27 @@ export default function AdminVehiclesPage() {
                     placeholder="Detailed vehicle description for customers..."
                     className="w-full px-3 py-2 rounded-xl border border-gm-line text-xs font-medium"
                   />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-4 pt-1">
+                  <label className="flex items-center gap-2 text-xs font-bold text-gm-navy cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={published}
+                      onChange={(e) => setPublished(e.target.checked)}
+                      className="rounded border-gm-line text-gm-red focus:ring-gm-red"
+                    />
+                    <span>Publish on Website</span>
+                  </label>
+                  <label className="flex items-center gap-2 text-xs font-bold text-gm-navy cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={featured}
+                      onChange={(e) => setFeatured(e.target.checked)}
+                      className="rounded border-gm-line text-gm-red focus:ring-gm-red"
+                    />
+                    <span>Featured Listing</span>
+                  </label>
                 </div>
 
                 <div className="pt-3 flex gap-2">

@@ -255,6 +255,16 @@ export async function POST(req: NextRequest) {
     const numPrice = Number(price);
     const numOfferPrice = offerPrice ? Number(offerPrice) : null;
     const computedEmi = emi ? Number(emi) : Math.round((numOfferPrice || numPrice) / 36);
+    const validImages = Array.isArray(images)
+      ? images.map((img: any) => (typeof img === 'string' ? img : img?.url)).filter(Boolean)
+      : [];
+    const resolvedImageUrl = (typeof imageUrl === 'string' && imageUrl.trim()) ? imageUrl.trim() : (validImages[0] || null);
+    const resolvedOnRoadPrice =
+      onRoadPrice !== undefined && onRoadPrice !== null && String(onRoadPrice).trim() !== ''
+        ? Number(onRoadPrice)
+        : category === 'PRE_OWNED'
+          ? null
+          : Math.round(numPrice * 1.15);
 
     const vehicle = await prisma.vehicle.create({
       data: {
@@ -270,7 +280,7 @@ export async function POST(req: NextRequest) {
         colour: colour?.trim() || 'Standard',
         price: numPrice,
         exShowroomPrice: exShowroomPrice ? Number(exShowroomPrice) : numPrice,
-        onRoadPrice: onRoadPrice ? Number(onRoadPrice) : Math.round(numPrice * 1.15),
+        onRoadPrice: resolvedOnRoadPrice,
         offerPrice: numOfferPrice,
         emi: computedEmi,
         engineCC: engineCC ? Number(engineCC) : null,
@@ -284,7 +294,7 @@ export async function POST(req: NextRequest) {
         published: published !== undefined ? Boolean(published) : true,
         exchangeAvailable: Boolean(exchangeAvailable),
         financeAvailable: Boolean(financeAvailable),
-        imageUrl: imageUrl || (category === 'ELECTRIC' ? '/images/scooters-1.jpeg' : '/images/bikes-1.jpeg'),
+        imageUrl: resolvedImageUrl,
         ownerCount: Number(ownerCount) || 1,
         condition: condition || 'EXCELLENT',
         expectedPrice: expectedPrice ? Number(expectedPrice) : null,
@@ -292,15 +302,23 @@ export async function POST(req: NextRequest) {
         warrantyDetails: warrantyDetails || '6 Months Engine Warranty',
         inspectionStatus: inspectionStatus || '40_POINT_PASSED',
         documentsStatus: documentsStatus || 'VERIFIED',
-        images: {
-          create: Array.isArray(images) && images.length > 0
-            ? images.map((img: any, idx: number) => ({
-                url: typeof img === 'string' ? img : img.url,
-                isPrimary: idx === 0,
-                order: idx,
-              }))
-            : [{ url: imageUrl || '/images/bikes-1.jpeg', isPrimary: true, order: 0 }],
-        },
+        ...(validImages.length > 0
+          ? {
+              images: {
+                create: validImages.map((url: string, idx: number) => ({
+                  url,
+                  isPrimary: idx === 0,
+                  order: idx,
+                })),
+              },
+            }
+          : resolvedImageUrl
+            ? {
+                images: {
+                  create: [{ url: resolvedImageUrl, isPrimary: true, order: 0 }],
+                },
+              }
+            : {}),
       },
       include: { images: true },
     });
@@ -402,8 +420,8 @@ export async function PUT(req: NextRequest) {
     if (data.km !== undefined) updatePayload.km = Number(data.km);
     if (data.colour !== undefined) updatePayload.colour = data.colour;
     if (data.price !== undefined) updatePayload.price = Number(data.price);
-    if (data.exShowroomPrice !== undefined) updatePayload.exShowroomPrice = Number(data.exShowroomPrice);
-    if (data.onRoadPrice !== undefined) updatePayload.onRoadPrice = Number(data.onRoadPrice);
+    if (data.exShowroomPrice !== undefined) updatePayload.exShowroomPrice = data.exShowroomPrice ? Number(data.exShowroomPrice) : null;
+    if (data.onRoadPrice !== undefined) updatePayload.onRoadPrice = data.onRoadPrice ? Number(data.onRoadPrice) : null;
     if (data.offerPrice !== undefined) updatePayload.offerPrice = data.offerPrice ? Number(data.offerPrice) : null;
     if (data.emi !== undefined) updatePayload.emi = data.emi ? Number(data.emi) : null;
     if (data.engineCC !== undefined) updatePayload.engineCC = data.engineCC ? Number(data.engineCC) : null;
@@ -430,14 +448,22 @@ export async function PUT(req: NextRequest) {
 
     // Handle images if provided
     if (Array.isArray(images)) {
+      const validUrls = images
+        .map((img: any) => (typeof img === 'string' ? img : img?.url))
+        .filter((u: any) => typeof u === 'string' && u.trim().length > 0);
       await prisma.vehicleImage.deleteMany({ where: { vehicleId: id } });
-      updatePayload.images = {
-        create: images.map((img: any, idx: number) => ({
-          url: typeof img === 'string' ? img : img.url,
-          isPrimary: idx === 0,
-          order: idx,
-        })),
-      };
+      if (validUrls.length > 0) {
+        updatePayload.images = {
+          create: validUrls.map((url: string, idx: number) => ({
+            url,
+            isPrimary: idx === 0,
+            order: idx,
+          })),
+        };
+      }
+      if (data.imageUrl === undefined) {
+        updatePayload.imageUrl = validUrls[0] || null;
+      }
     }
 
     const updated = await prisma.vehicle.update({

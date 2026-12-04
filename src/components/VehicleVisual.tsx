@@ -19,7 +19,18 @@ export default function VehicleVisual({
   const isElectric = categoryLabel(vehicle) === 'Electric';
   const Icon = isElectric ? Zap : Bike;
   const [failedSource, setFailedSource] = useState('');
-  const source = imageUrl || vehicle.imageUrl;
+  const firstGalleryImage =
+    Array.isArray(vehicle.images) && vehicle.images.length > 0
+      ? typeof vehicle.images[0] === 'string'
+        ? vehicle.images[0]
+        : vehicle.images[0]?.url
+      : undefined;
+  const source = imageUrl || vehicle.imageUrl || firstGalleryImage;
+  const shouldBypassOptimizer =
+    Boolean(source) &&
+    (source!.startsWith('data:') ||
+      source!.startsWith('/uploads/') ||
+      source!.startsWith('http'));
   if (source && failedSource !== source)
     return (
       <Image
@@ -29,6 +40,7 @@ export default function VehicleVisual({
         sizes="(max-width: 640px) 50vw, (max-width: 1024px) 50vw, 33vw"
         className={'vehicle-photo' + (source.startsWith('/images/vehicles/') ? ' vehicle-cutout' : '')}
         priority={priority}
+        unoptimized={shouldBypassOptimizer}
         onError={() => setFailedSource(source)}
       />
     );

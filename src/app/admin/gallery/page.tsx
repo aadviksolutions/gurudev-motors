@@ -98,7 +98,13 @@ export default function AdminGalleryPage() {
             <div key={item.id} className="bg-white rounded-2xl border border-gm-line shadow-xs overflow-hidden flex flex-col justify-between">
               <div>
                 <div className="relative h-44 bg-gm-soft">
-                  <Image src={item.imageUrl} alt={item.title} fill className="object-cover" />
+                  <Image
+                    src={item.imageUrl}
+                    alt={item.title}
+                    fill
+                    unoptimized={item.imageUrl.startsWith('data:') || item.imageUrl.startsWith('/uploads/') || item.imageUrl.startsWith('http')}
+                    className="object-cover"
+                  />
                   <span className="absolute top-2 left-2 bg-black/60 text-white text-[10px] font-bold px-2 py-0.5 rounded backdrop-blur-sm">
                     {item.category}
                   </span>

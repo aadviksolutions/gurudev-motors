@@ -137,6 +137,82 @@ export default function VehicleMultiImageUpload({
     );
   };
 
+  // Compress/resize large photos on client so mobile camera shots never exceed server payload limits
+  const prepareUploadFile = async (file: File): Promise<File> => {
+    const isSvgOrGif =
+      file.type === 'image/svg+xml' ||
+      file.type === 'image/gif' ||
+      /\.(svg|gif)$/i.test(file.name);
+    if (isSvgOrGif || file.size <= 350 * 1024) {
+      return file;
+    }
+
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new window.Image();
+        img.onload = () => {
+          const maxDim = 1400;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(file);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          canvas.toBlob(
+            (blob) => {
+              if (!blob || blob.size >= file.size) {
+                resolve(file);
+                return;
+              }
+              const baseName = file.name.replace(/\.[^.]+$/, '') || 'vehicle-photo';
+              resolve(new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' }));
+            },
+            'image/jpeg',
+            0.84
+          );
+        };
+        img.onerror = () => resolve(file);
+        img.src = reader.result as string;
+      };
+      reader.onerror = () => resolve(file);
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const isSupportedImageFile = (file: File) => {
+    if (file.type && file.type.startsWith('image/')) return true;
+    return /\.(jpg|jpeg|png|webp|gif|bmp|avif|heic|heif|svg)$/i.test(file.name || '');
+  };
+
+  const parseUploadResponse = async (res: Response) => {
+    const text = await res.text();
+    try {
+      return JSON.parse(text);
+    } catch {
+      return {
+        success: false,
+        error:
+          res.status === 413
+            ? 'Image file is too large for the server. Please try a smaller photo.'
+            : text?.slice(0, 120) || `Upload failed (HTTP ${res.status})`,
+      };
+    }
+  };
+
   // Handle uploading multiple files from device (computer or mobile gallery)
   const handleMultipleFiles = async (files: FileList | File[]) => {
     if (!files || files.length === 0) return;
@@ -146,12 +222,12 @@ export default function VehicleMultiImageUpload({
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      if (!file.type.startsWith('image/')) {
+      if (!isSupportedImageFile(file)) {
         setError(`"${file.name}" is not a supported image format.`);
         continue;
       }
-      if (file.size > 15 * 1024 * 1024) {
-        setError(`"${file.name}" exceeds the 15MB file limit.`);
+      if (file.size > 20 * 1024 * 1024) {
+        setError(`"${file.name}" exceeds the 20MB file limit.`);
         continue;
       }
       validFiles.push(file);
@@ -160,43 +236,49 @@ export default function VehicleMultiImageUpload({
     if (validFiles.length === 0) return;
 
     setUploading(true);
-    setUploadProgress(`Uploading ${validFiles.length} photo${validFiles.length > 1 ? 's' : ''} from your device...`);
+    const newUrls: string[] = [];
 
     try {
-      const formData = new FormData();
-      for (const file of validFiles) {
-        formData.append('files', file);
-      }
+      for (let i = 0; i < validFiles.length; i++) {
+        setUploadProgress(
+          `Optimizing & uploading photo ${i + 1} of ${validFiles.length}...`
+        );
+        const preparedFile = await prepareUploadFile(validFiles[i]);
+        const formData = new FormData();
+        formData.append('files', preparedFile);
 
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        body: formData,
-      });
+        const res = await fetch('/api/upload', {
+          method: 'POST',
+          body: formData,
+        });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to upload images');
-      }
-
-      const newUrls: string[] = [];
-      if (Array.isArray(data.files) && data.files.length > 0) {
-        for (const item of data.files) {
-          if (item?.url) newUrls.push(item.url);
+        const data = await parseUploadResponse(res);
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `Failed to upload "${validFiles[i].name}"`);
         }
-      } else if (data.url) {
-        newUrls.push(data.url);
+
+        if (Array.isArray(data.files) && data.files.length > 0) {
+          for (const item of data.files) {
+            if (item?.url) newUrls.push(item.url);
+          }
+        } else if (data.url) {
+          newUrls.push(data.url);
+        }
       }
 
       if (newUrls.length > 0) {
-        const combined = [...images, ...newUrls];
-        onChange(combined);
+        onChange([...images, ...newUrls]);
       }
     } catch (err: any) {
+      if (newUrls.length > 0) {
+        onChange([...images, ...newUrls]);
+      }
       setError(err.message || 'Error uploading photos from device');
     } finally {
       setUploading(false);
       setUploadProgress('');
       if (fileInputRef.current) fileInputRef.current.value = '';
+      if (cameraInputRef.current) cameraInputRef.current.value = '';
     }
   };
 
@@ -205,25 +287,26 @@ export default function VehicleMultiImageUpload({
     const file = e.target.files?.[0];
     if (!file || replacingIndex === null) return;
 
-    if (!file.type.startsWith('image/')) {
-      setError('Please select an image file to replace.');
+    if (!isSupportedImageFile(file)) {
+      setError('Please select a valid image file to replace.');
       return;
     }
 
     setUploading(true);
-    setUploadProgress('Replacing photo...');
+    setUploadProgress('Optimizing & replacing photo...');
     setError('');
 
     try {
+      const preparedFile = await prepareUploadFile(file);
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('file', preparedFile);
 
       const res = await fetch('/api/upload', {
         method: 'POST',
         body: formData,
       });
 
-      const data = await res.json();
+      const data = await parseUploadResponse(res);
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Failed to replace image');
       }

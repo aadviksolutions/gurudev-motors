@@ -35,6 +35,8 @@ export async function generateMetadata({
       v.description ||
       `Explore ${v.brand} ${v.model} (${v.category}) at Gurudev Motors Raipur. Get best on-road price, low down payment EMI finance, and instant vehicle exchange bonus.`;
 
+    const ogImage = v.imageUrl && !v.imageUrl.startsWith('data:') ? v.imageUrl : undefined;
+
     return {
       title,
       description,
@@ -45,13 +47,13 @@ export async function generateMetadata({
         title,
         description,
         url: `https://gurudevmotors.com/vehicles/${id}`,
-        images: v.imageUrl ? [{ url: v.imageUrl, alt: `${v.brand} ${v.model}` }] : undefined,
+        images: ogImage ? [{ url: ogImage, alt: `${v.brand} ${v.model}` }] : undefined,
       },
       twitter: {
         card: 'summary_large_image',
         title,
         description,
-        images: v.imageUrl ? [v.imageUrl] : undefined,
+        images: ogImage ? [ogImage] : undefined,
       },
     };
   } catch {
